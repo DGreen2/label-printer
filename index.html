@@ -2,13 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>Label Printer</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='14' width='56' height='36' rx='6' fill='%23fff' stroke='%230b5fff' stroke-width='5'/%3E%3Cpath d='M16 28h32M16 38h20' stroke='%230b5fff' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 :root{--blue:#0b5fff;--red:#d31f2b;--ink:#16202a;--mut:#5b6773;--line:#d5dbe1;--bg:#f2f5f8}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%}
+html,body{margin:0;height:var(--vvh,100%)}
+body{overflow:hidden}
 body{font:18px/1.3 system-ui,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 16px;background:#fff;border-bottom:2px solid var(--line)}
 h1{margin:0 8px 0 0;font-size:21px}
@@ -37,7 +38,12 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;j
 /* The label on screen. --w / --h are its size in inches (as shown), --ar its shape. Text is sized in cqw (a % of the label's
    width) so the preview scales like the real label. */
 #label{container-type:size;position:relative;background:#fff;border:2px solid #aab4be;border-radius:8px;box-shadow:0 3px 14px rgba(0,0,0,.15);
-  aspect-ratio:var(--ar);width:min(100%,900px,calc((100vh - 230px) * var(--ar)));width:min(100%,900px,calc((100dvh - 230px) * var(--ar)))}
+  aspect-ratio:var(--ar);width:min(100%,900px,calc((100vh - 230px) * var(--ar)));width:min(100%,900px,calc((100dvh - 230px) * var(--ar)));
+  width:min(100%,900px,calc(var(--availh,100dvh) * var(--ar)))}
+/* On-screen keyboard open: make room so the whole label stays visible while typing */
+body.kb header{padding:6px 12px;gap:6px 10px}
+body.kb main{padding:6px;gap:0}
+body.kb .cap,body.kb .hint{display:none}
 #wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:8cqmin;cursor:text}
 #txt{max-width:100%;min-width:1ch;font-family:"Segoe UI",system-ui,Arial,sans-serif;font-weight:700;line-height:1.1;text-align:center;
   white-space:pre-wrap;overflow-wrap:normal;outline:none;font-size:var(--fs,10cqw);caret-color:var(--blue)}
@@ -56,7 +62,8 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;j
 .hidden{display:none!important}
 /* "Browser print window" fallback: print only the on-screen label at its real size */
 @media print{
-  html,body{height:auto;background:#fff}
+  html,body{height:auto;background:#fff;overflow:visible}
+  body{transform:none!important}
   header,#warn,.cap,.hint,#toast,#ov{display:none!important}
   main{display:block;padding:0}
   #label{position:fixed;left:0;top:0;width:var(--w)!important;height:var(--h)!important;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none}
@@ -67,7 +74,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;j
 <style id="pageStyle">@page{size:3in 2in;margin:0}</style>
 </head>
 <body>
-<header>
+<header id="hdr">
   <h1>Label Printer</h1>
   <button id="prn" type="button" class="chip" title="Printer status (tap to refresh)">Checking printer...</button>
   <label class="f">Label size
@@ -273,7 +280,7 @@ const devAddr = d => d.connection === "network" ? String(d.uid || "").replace(/:
 const SIZE_NAME = { "2x3": '2" \u00d7 3"', "2x4": '2" \u00d7 4"', "4x6": '4" \u00d7 6"' };
 function renderChip() {
   const b = $("prn"), w = $("warn");
-  w.classList.add("hidden");
+  w.classList.add("hidden"); setTimeout(sizeStage, 0);
   if (cfg.mode !== "browserprint") { b.className = "chip"; b.textContent = cfg.mode === "preview" ? "Preview only" : "Browser print window"; b.title = "Printing mode (change in Settings)"; return; }
   b.className = "chip " + pr.state; b.title = (pr.detail || "Printer status") + " (tap to refresh)";
   b.textContent = pr.state === "wait" ? "Checking printer..." : pr.state === "bad" ? (/not running/i.test(pr.message) ? "Browser Print not running" : "Printer not reachable")
@@ -360,7 +367,7 @@ function layout() {
   $("cap").textContent = "Label: " + d.w + "\" wide \u00d7 " + d.h + "\" tall (" + (st.land ? "landscape" : "portrait") + ")" +
     (needsTurn() ? " \u2014 prints turned 90\u00b0 on the " + m.w + "\" \u00d7 " + m.h + "\" stock" : "");
   try { localStorage.setItem("labelprinter", JSON.stringify(st)); } catch (e) {}
-  fit(); renderChip();
+  fit(); renderChip(); sizeStage();
 }
 
 // Older browsers do not know "plaintext-only"; fall back to normal editing and paste text only.
@@ -395,6 +402,21 @@ updateFsBtn();
 $("gear").addEventListener("click", openSettings);
 $("print").addEventListener("click", doPrint);
 window.addEventListener("beforeprint", fit);
+// Keep the whole label visible when the on-screen keyboard opens: size the page to the visible area and fit the label into what is left.
+let maxVH = 0;
+function sizeStage() {
+  const vv = window.visualViewport, vh = vv ? vv.height : window.innerHeight;
+  if (vh > maxVH) maxVH = vh;
+  const kb = vh < maxVH * 0.75; // much shorter than the full screen: the keyboard is up
+  document.body.classList.toggle("kb", kb);
+  document.documentElement.style.setProperty("--vvh", vh + "px");
+  document.body.style.transform = vv && vv.offsetTop ? "translateY(" + vv.offsetTop + "px)" : "";
+  const used = $("hdr").offsetHeight + ($("warn").classList.contains("hidden") ? 0 : $("warn").offsetHeight) + (kb ? 14 : 118); // header + banner + room for the caption / hint
+  lab.style.setProperty("--availh", Math.max(80, vh - used) + "px");
+}
+if (window.visualViewport) { window.visualViewport.addEventListener("resize", sizeStage); window.visualViewport.addEventListener("scroll", sizeStage); }
+window.addEventListener("resize", sizeStage);
+window.addEventListener("orientationchange", () => { maxVH = 0; setTimeout(sizeStage, 300); });
 $("prn").addEventListener("click", async () => { if (cfg.mode !== "browserprint") { openSettings(); return; } pr.state = "wait"; renderChip(); await refreshPrinter(); toast(pr.detail, pr.state === "bad"); });
 setInterval(() => { if (!document.hidden && cfg.mode === "browserprint" && $("ov").classList.contains("hidden")) refreshPrinter(); }, 30000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshPrinter(); });
