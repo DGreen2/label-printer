@@ -12,13 +12,23 @@ Type on the label and the text grows or shrinks to fill it. Pick a label size, l
 - **The preview matches the print:** the text is laid out the same way for the screen and for the printer.
 
 ## Printing (Zebra Browser Print)
-Print draws the label as a picture at the printer's resolution, converts it to ZPL and sends it to the **default printer in
-Zebra Browser Print** on the same computer / tablet. Install Zebra Browser Print and set the printer as its default.
+Print draws the label as a picture at the printer's resolution, converts it to ZPL and sends it through **Zebra Browser Print**
+(installed on the same computer / tablet) to the printer you choose.
+
+**Printer status chip (next to the title).** It shows the printer's name, whether it is ready, and the length of the label stock it
+is set up for, for example `ZD621 wifi • Ready • 2.0" tall stock`. It turns amber for *Out of paper*, *Head open* or *Paused*, and red when
+the printer or Browser Print cannot be reached (with the reason shown when you tap it). It refreshes every 30 seconds and right before each
+print, and Print refuses to send while the printer is out of paper, open or paused. If the printer's label length does not match the
+size you picked (for example 2" stock but 4" x 6" selected), a yellow warning appears under the title.
+(The printer measures label *length* only, with its gap sensor. It has no way to measure label width: the "print width" it reports
+just follows the last job that was sent, so it is not shown.)
 
 **Settings (gear icon, saved on that device):**
-- *Printing:* **Zebra Browser Print** (default), **Browser print window** (the normal print dialog, as a fallback; choose a paper
-  size that matches, margins None, scale 100%) or **Preview only** (shows what would print and sends nothing).
-- *Printer resolution:* 203 dpi (default; ZD621 standard) or 300 dpi. It must match the printer.
+- *Printing:* **Zebra Browser Print**, **Browser print window** (the normal print dialog, as a fallback; choose a paper size that
+  matches, margins None, scale 100%) or **Preview only** (shows what would print and sends nothing).
+- *Printer:* any printer Browser Print knows about, listed with its name and IP address (or how it is connected), or "Browser Print default". This only chooses where this page sends labels; to change
+  Browser Print's own default, use the Browser Print app on that device.
+- *Printer resolution:* **Automatic** (read from the printer, the default), or force 203 / 300 dpi.
 - *Left offset for the 3-inch-wide label (mm):* narrow stock sits in the middle of the print head, so the picture may need to be
   moved right. Raise this if the print is too far left on the 3" label.
 
