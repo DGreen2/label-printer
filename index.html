@@ -25,6 +25,7 @@ header select{width:auto}
 .seg button:last-child{border-radius:0 10px 10px 0}
 .seg button.on{background:var(--blue);border-color:var(--blue);color:#fff;position:relative}
 .sp{flex:1}
+#fsBtn svg{width:26px;height:26px;display:block;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .chip{min-height:40px;border-radius:20px;font-size:15px;padding:0 14px;border:2px solid var(--line);background:#fff;font-weight:600;display:inline-flex;align-items:center;gap:8px;max-width:100%;text-align:left}
 .chip::before{content:"";width:12px;height:12px;border-radius:50%;background:#9aa6b2;flex:0 0 auto}
 .chip.ok{border-color:#9bd0aa;background:#eaf7ee;color:#1b6b34}.chip.ok::before{background:#1b873f}
@@ -83,6 +84,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;j
   </label>
   <span class="sp"></span>
   <button id="clear" type="button">Clear</button>
+  <button id="fsBtn" type="button" class="hidden" aria-label="Full screen" title="Full screen"></button>
   <button id="gear" type="button" aria-label="Settings" title="Settings">&#9881;</button>
   <button id="print" type="button">Print</button>
 </header>
@@ -370,6 +372,26 @@ $("size").addEventListener("change", e => { st.size = e.target.value; layout(); 
 $("land").addEventListener("click", () => { st.land = true; layout(); });
 $("port").addEventListener("click", () => { st.land = false; layout(); });
 $("clear").addEventListener("click", () => { txt.textContent = ""; fit(); txt.focus(); });
+// Full screen (hides the tablet's status bar, browser bars and navigation keys). The same button leaves full screen again.
+const fsRoot = document.documentElement;
+const fsAvailable = () => !!(fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen);
+const inFS = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function updateFsBtn() {
+  const b = $("fsBtn"); b.classList.toggle("hidden", !fsAvailable());
+  const on = inFS(); // enter: corners point outward; exit: corners point inward
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (on ? "M9 4v5H4 M20 9h-5V4 M15 20v-5h5 M4 15h5v5" : "M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5") + '"/></svg>';
+  b.title = b.ariaLabel = on ? "Exit full screen" : "Full screen";
+}
+function toggleFullscreen() {
+  try {
+    const p = inFS() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (fsRoot.requestFullscreen || fsRoot.webkitRequestFullscreen).call(fsRoot);
+    if (p && p.catch) p.catch(() => toast("This browser would not go full screen.", true));
+  } catch (e) { toast("This browser would not go full screen.", true); }
+  setTimeout(updateFsBtn, 400);
+}
+$("fsBtn").addEventListener("click", toggleFullscreen);
+document.addEventListener("fullscreenchange", updateFsBtn); document.addEventListener("webkitfullscreenchange", updateFsBtn);
+updateFsBtn();
 $("gear").addEventListener("click", openSettings);
 $("print").addEventListener("click", doPrint);
 window.addEventListener("beforeprint", fit);
