@@ -38,8 +38,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;j
 /* The label on screen. --w / --h are its size in inches (as shown), --ar its shape. Text is sized in cqw (a % of the label's
    width) so the preview scales like the real label. */
 #label{container-type:size;position:relative;background:#fff;border:2px solid #aab4be;border-radius:8px;box-shadow:0 3px 14px rgba(0,0,0,.15);
-  aspect-ratio:var(--ar);width:min(100%,900px,calc((100vh - 230px) * var(--ar)));width:min(100%,900px,calc((100dvh - 230px) * var(--ar)));
-  width:min(100%,900px,calc(var(--availh,100dvh) * var(--ar)))}
+  aspect-ratio:var(--ar);width:var(--lw,min(100%,600px))}
 /* On-screen keyboard open: make room so the whole label stays visible while typing */
 body.kb header{padding:6px 12px;gap:6px 10px}
 body.kb main{padding:6px;gap:0}
@@ -412,7 +411,11 @@ function sizeStage() {
   document.documentElement.style.setProperty("--vvh", vh + "px");
   document.body.style.transform = vv && vv.offsetTop ? "translateY(" + vv.offsetTop + "px)" : "";
   const used = $("hdr").offsetHeight + ($("warn").classList.contains("hidden") ? 0 : $("warn").offsetHeight) + (kb ? 14 : 118); // header + banner + room for the caption / hint
-  lab.style.setProperty("--availh", Math.max(80, vh - used) + "px");
+  const availH = Math.max(80, vh - used), availW = Math.max(120, document.querySelector("main").clientWidth - (kb ? 12 : 32));
+  // One scale for every label, so changing the size changes the shape (2" x 3" -> 2" x 4" gets wider but not shorter). The scale is set so the
+  // widest 2"-tall label (4" x 2") fills the width; it only shrinks if the label would not fit the screen (tall labels, or the keyboard is open).
+  const d = dims(), s0 = Math.min(availW, 900) / 4, sc = Math.min(s0, availW / d.w, availH / d.h);
+  lab.style.setProperty("--lw", Math.round(d.w * sc) + "px");
 }
 if (window.visualViewport) { window.visualViewport.addEventListener("resize", sizeStage); window.visualViewport.addEventListener("scroll", sizeStage); }
 window.addEventListener("resize", sizeStage);
