@@ -52,18 +52,22 @@ body.kb .cap,body.kb .hint{display:none}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#16202a;color:#fff;padding:12px 20px;border-radius:30px;font-weight:600;z-index:60;max-width:92vw;text-align:center}
 #toast.bad{background:var(--red)}
 #ov{position:fixed;inset:0;background:rgba(22,32,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
-#sheet{background:#fff;border-radius:16px;width:min(560px,100%);max-height:100%;overflow:auto;padding:20px}
+#sheet,#sheet2{background:#fff;border-radius:16px;width:min(560px,100%);max-height:100%;overflow:auto;padding:20px}
+#ov2{position:fixed;inset:0;background:rgba(22,32,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:55}
+#sheet2 h2{margin:0 0 6px;font-size:26px}
+a.dl{display:block;text-decoration:none;background:var(--blue);color:#fff;border-radius:10px;padding:12px 18px;font-weight:600;text-align:left}
+a.dl small{display:block;font-weight:400;font-size:15px;opacity:.9}
 #sheet h2{margin:0 0 6px;font-size:26px}
 #sheet label.f{margin-top:12px}
-#sheet .btns{display:flex;gap:12px;margin-top:18px}
-#sheet .btns button{flex:1}
+#sheet .btns,#sheet2 .btns{display:flex;gap:12px;margin-top:18px}
+#sheet .btns button,#sheet2 .btns button{flex:1}
 #sheet img{display:block;max-width:100%;max-height:50vh;margin:10px auto;border:2px dashed var(--line);border-radius:6px;background:#fff}
 .hidden{display:none!important}
 /* "Browser print window" fallback: print only the on-screen label at its real size */
 @media print{
   html,body{height:auto;background:#fff;overflow:visible}
   body{transform:none!important}
-  header,#warn,.cap,.hint,#toast,#ov{display:none!important}
+  header,#warn,.cap,.hint,#toast,#ov,#ov2{display:none!important}
   main{display:block;padding:0}
   #label{position:fixed;left:0;top:0;width:var(--w)!important;height:var(--h)!important;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none}
   .empty #txt::before{display:none}
@@ -103,6 +107,7 @@ body.kb .cap,body.kb .hint{display:none}
   <div class="hint">The text grows or shrinks to fill the label. Print sends it to the default printer in Zebra Browser Print (see Settings).</div>
 </main>
 <div id="ov" class="hidden"><div id="sheet"></div></div>
+<div id="ov2" class="hidden"><div id="sheet2"></div></div>
 <div id="toast" class="hidden"></div>
 <script>
 const $ = id => document.getElementById(id);
@@ -190,6 +195,8 @@ function canvasToZpl(c, shift) {
 }
 // Browser Print answers on 127.0.0.1. A reply that is not OK (for example "Unable to establish connection to ZD621 eth") is shown as is.
 const BP_BASES = ["http://127.0.0.1:9100", "https://127.0.0.1:9101"];
+const BP_DL_WINDOWS = "https://www.zebra.com/content/dam/support-dam/en/application/unrestricted/0001/zebra-browser-print-windows-v132489.zip";
+const BP_DL_ANDROID = "https://www.zebra.com/content/dam/support-dam/en/application/unrestricted/0001/zebra-browser-print-android-v132208.apk";
 function bpError(body, status) {
   const m = /Failed to (?:write to|read from) device:\s*(.*)/i.exec(body || "");
   if (m) return "Cannot talk to the printer" + (m[1] && m[1] !== "null" ? ": " + m[1] : ".");
@@ -204,7 +211,7 @@ async function bpCall(path, opts, ms) {
     if (r.ok) return r;
     throw new Error(bpError(await r.text().catch(() => ""), r.status));
   }
-  throw new Error(timedOut ? "Zebra Browser Print did not answer in time." : "Zebra Browser Print is not running on this device.");
+  throw new Error(timedOut ? "Zebra Browser Print did not answer in time." : "Zebra Browser Print is not running on this device (Settings has a download link).");
 }
 let bpChain = Promise.resolve(); // one printer conversation at a time
 const bpExclusive = fn => { const p = bpChain.then(fn, fn); bpChain = p.catch(() => {}); return p; };
@@ -317,6 +324,15 @@ async function doPrint() {
 }
 
 // ---------- screens ----------
+function showSheet2(html) { $("sheet2").innerHTML = html; $("ov2").classList.remove("hidden"); }
+function hideSheet2() { $("ov2").classList.add("hidden"); $("sheet2").innerHTML = ""; }
+function openBpDownload() { // which version of Zebra Browser Print?
+  showSheet2(`<h2>Download Zebra Browser Print</h2><div style="color:var(--mut);font-size:16px">Install it on the device you print from. Which one is this?</div>
+    <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px"><a class="dl" href="${BP_DL_ANDROID}" target="_blank" rel="noopener">Android tablet or phone<small>.apk file, 2.9 MB</small></a>
+    <a class="dl" href="${BP_DL_WINDOWS}" target="_blank" rel="noopener">Windows computer or tablet<small>.zip file, 34 MB</small></a></div>
+    <div class="btns"><button id="dlCancel">Cancel</button></div>`);
+  $("dlCancel").onclick = hideSheet2;
+}
 function showSheet(html) { $("sheet").innerHTML = html; $("ov").classList.remove("hidden"); }
 function hideSheet() { $("ov").classList.add("hidden"); $("sheet").innerHTML = ""; }
 function showPreview(c) {
@@ -331,8 +347,7 @@ function openSettings() {
       <option value="preview">Preview only (nothing is sent)</option></select>
     <label class="f">Printer (Zebra Browser Print)</label><select id="sPrn"><option value="">Loading printers...</option></select>
     <div id="sPrnNote" style="color:var(--mut);font-size:14px;margin-top:4px"></div>
-    <div style="color:var(--mut);font-size:14px;margin-top:6px">Zebra Browser Print has to be installed on the device you print from.
-      <a href="https://www.zebra.com/content/dam/support-dam/en/application/unrestricted/0001/zebra-browser-print-windows-v132489.zip" target="_blank" rel="noopener" style="color:var(--blue);font-weight:600;white-space:nowrap">Download for Windows (zip, 34 MB)</a></div>
+    <div style="color:var(--mut);font-size:14px;margin-top:6px">Zebra Browser Print has to be installed on the device you print from. <a href="#" id="bpDl" role="button" style="color:var(--blue);font-weight:600;white-space:nowrap">Download</a></div>
     <label class="f">Printer resolution</label><select id="sDpi"><option value="auto">Automatic (read from the printer)</option><option value="203">203 dpi</option><option value="300">300 dpi</option></select>
     <label class="f">Left offset for the 3-inch-wide label (mm; 0 = none). Raise it if the print sits too far left.</label><input id="sShift" type="number" min="0" max="30" step="0.5">
     <div class="btns"><button id="sSave" style="background:var(--blue);border-color:var(--blue);color:#fff">Save</button><button id="sCancel">Cancel</button></div>`);
@@ -349,6 +364,7 @@ function openSettings() {
   };
   fill();
   $("sCancel").onclick = hideSheet;
+  $("bpDl").onclick = e => { e.preventDefault(); openBpDownload(); };
   $("sSave").onclick = () => {
     cfg.mode = $("sMode").value; cfg.dpi = $("sDpi").value === "auto" ? "auto" : +$("sDpi").value; cfg.shiftMm = Math.max(0, Math.min(30, parseFloat($("sShift").value) || 0));
     const sel = $("sPrn"); if (!sel.options[0] || sel.options[0].textContent !== "Loading printers...") cfg.printerUid = sel.value;
@@ -400,6 +416,12 @@ function toggleFullscreen() {
 $("fsBtn").addEventListener("click", toggleFullscreen);
 document.addEventListener("fullscreenchange", updateFsBtn); document.addEventListener("webkitfullscreenchange", updateFsBtn);
 updateFsBtn();
+// Escape closes the top popup: the download chooser first, then Settings (or the label preview).
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (!$("ov2").classList.contains("hidden")) { hideSheet2(); e.preventDefault(); }
+  else if (!$("ov").classList.contains("hidden")) { hideSheet(); e.preventDefault(); }
+});
 $("gear").addEventListener("click", openSettings);
 $("print").addEventListener("click", doPrint);
 window.addEventListener("beforeprint", fit);
