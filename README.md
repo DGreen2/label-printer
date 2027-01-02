@@ -11,6 +11,7 @@ Type on the label and the text grows or shrinks to fill it. Pick a label size, l
 - **Text:** type on the label; press Enter for a new line. The **Text size** toggle in the top bar has two modes:
   - **Auto-fit** (default): every line is the same size, centered and bold, as big as fits the label. The size it chose is shown under the label in points.
   - **Custom**: a one-row bar appears above the label. Tap a line, then set that line's **size in points** (A- / A+ or type the number), **bold** and **alignment** (left / center / right). Sizes are real points, so you can make other labels look the same. A red "Too big for the label" appears if the text overflows. Switching to Custom starts every line at the size Auto-fit had chosen.
+  - **Selecting several lines** (both modes): **Ctrl+A** selects every line; **Shift+Down / Shift+Up** selects the current line and the ones below / above it, one more per press. Selected lines are highlighted. Then **Ctrl+C** copies all of them (as separate lines), **Ctrl+X** cuts them, and typing, **Delete** / **Backspace** or **Ctrl+V** replaces them. In Custom mode the bar's size, bold and alignment buttons change every selected line at once (**A- / A+** move each line from its own size; a typed size sets them all). A click, an arrow key or **Escape** drops the selection.
 - **The preview matches the print:** the text is laid out the same way for the screen and for the printer.
 - **Same font everywhere:** the label text uses a bundled font (Open Sans, `fonts/`), so the preview, the print and the size limits are the same on every
   device. The page waits for the font (about 47 KB, cached after the first visit) before laying out or printing; if it cannot load within 4 seconds it falls
@@ -34,7 +35,8 @@ just follows the last job that was sent, so it is not shown.)
 - *Printer:* any printer Browser Print knows about, listed with its name and IP address (or how it is connected), or "Browser Print default". This only chooses where this page sends labels; to change
   Browser Print's own default, use the Browser Print app on that device.
 - *Printer resolution:* **Automatic** (read from the printer, the default), or force 203 / 300 dpi.
-- *Left offset for the 3-inch-wide label (mm):* narrow stock sits in the middle of the print head, so the picture may need to be
+- *Margin around the text (inches):* how far the text stays from every edge of the label; default 0.08", adjustable in steps of 0.01 (0 to 0.5). It applies to Auto-fit, Custom, the preview and the print.
+- *Left offset for label (mm; used on the 3-inch-wide stock):* narrow stock sits in the middle of the print head, so the picture may need to be
   moved right. Raise this if the print is too far left on the 3" label.
 
 Calibrate the printer whenever you change label stock (hold Pause and Cancel together for about 2 seconds).

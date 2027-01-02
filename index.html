@@ -53,10 +53,12 @@ body.kb label.f select,body.kb label.f button{font-size:16px}
 body.kb header select,body.kb header button,body.kb #fbar button,body.kb #fbar input{min-height:42px}
 body.kb main{padding:6px;gap:0}
 body.kb .cap,body.kb .hint{display:none}
-#wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:8cqmin;cursor:text}
+#wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:var(--pad,5cqw);cursor:text}
 #lines{width:99.5%;margin:0 auto} /* same 0.5% safety margin as the printed layout (computeLayout), so the preview wraps exactly where the print does */
 .ln{width:100%;min-height:1.1em;font-family:"Open Sans","Segoe UI",system-ui,Arial,sans-serif;font-weight:700;line-height:1.1;text-align:center;
-  white-space:pre-wrap;overflow-wrap:normal;outline:none;font-size:var(--fs,10cqw);caret-color:var(--blue)}
+  white-space:pre-wrap;overflow-wrap:normal;outline:none;font-size:var(--fs,10cqw);caret-color:var(--blue);
+  text-rendering:geometricPrecision;font-kerning:normal} /* exact (unrounded) letter widths, so the preview wraps exactly where the printed label does */
+.ln.sel{background:rgba(11,95,255,.22);border-radius:.12em}
 .empty .ln:first-child::before{content:attr(data-ph);color:#9aa6b2;font-weight:400;font-size:8cqmin;pointer-events:none}
 /* Custom mode: one-row formatting bar for the line the cursor is in */
 #fbar{display:flex;align-items:center;gap:8px;padding:6px 16px;background:#fff;border-bottom:2px solid var(--line);flex-wrap:wrap}
@@ -91,6 +93,7 @@ a.dl small{display:block;font-weight:400;font-size:15px;opacity:.9}
   main{display:block;padding:0}
   #label{position:fixed;left:0;top:0;width:var(--w)!important;height:var(--h)!important;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none}
   .empty .ln::before{display:none}
+  .ln.sel{background:none}
   #fbar{display:none!important}
   #wrap{cursor:auto}
 }
@@ -126,7 +129,7 @@ a.dl small{display:block;font-weight:400;font-size:15px;opacity:.9}
 </header>
 <div id="warn" class="hidden"></div>
 <div id="fbar" class="hidden">
-  <span class="fl">Line</span>
+  <span class="fl" id="fLbl">Line</span>
   <button id="fMinus" type="button" aria-label="Smaller">A&minus;</button>
   <input id="fSize" type="number" inputmode="numeric" min="4" max="400" step="1" aria-label="Font size in points"><span class="fl">pt</span>
   <button id="fPlus" type="button" aria-label="Larger">A+</button>
@@ -157,8 +160,10 @@ const st = Object.assign({ size: "2x3", land: true, mode: "auto" }, (() => { try
 if (!MEDIA[st.size]) st.size = "2x3"; // default: the 2 x 3 label that is in the printer now
 st.land = st.land !== false; st.mode = st.mode === "custom" ? "custom" : "auto";
 // printer settings (kept on this device)
-const cfg = Object.assign({ mode: "browserprint", dpi: "auto", shiftMm: 0, printerUid: "" }, (() => { try { return JSON.parse(localStorage.getItem("labelprinter.settings") || "{}"); } catch (e) { return {}; } })());
+const cfg = Object.assign({ mode: "browserprint", dpi: "auto", shiftMm: 0, printerUid: "", marginIn: 0.08 }, (() => { try { return JSON.parse(localStorage.getItem("labelprinter.settings") || "{}"); } catch (e) { return {}; } })());
 if (cfg.dpi !== "auto") cfg.dpi = +cfg.dpi === 300 ? 300 : 203;
+const cleanMargin = v => { v = parseFloat(v); return isFinite(v) ? Math.round(Math.max(0, Math.min(0.5, v)) * 100) / 100 : 0.08; }; // margin around the text, inches: 0 - 0.5, default 0.08
+cfg.marginIn = cleanMargin(cfg.marginIn);
 
 // The label as designed on screen: landscape = long side across. If that is not how the stock is loaded, it is turned 90 degrees when printed.
 function dims() { const m = MEDIA[st.size], long = Math.max(m.w, m.h), short = Math.min(m.w, m.h); return st.land ? { w: long, h: short } : { w: short, h: long }; }
@@ -171,7 +176,7 @@ let fontsOk = false;
 const fontsLoaded = () => Promise.race([
   Promise.all(['700 20px "Open Sans"', '400 20px "Open Sans"'].map(f => document.fonts.load(f, "Aa"))).then(() => { fontsOk = true; }).catch(() => {}),
   new Promise(r => setTimeout(r, 4000))]);
-const PAD = 0.08, LH = 1.1; // padding as a share of the label's short side; line height
+const LH = 1.1; // line height (the margin around the text is cfg.marginIn, in inches)
 const newLine = o => Object.assign({ t: "", size: null, bold: true, align: "center" }, o || {});
 let L = [newLine()]; // the label text, one entry per line
 let cur = 0;         // the line the cursor is in (the formatting bar acts on it)
@@ -184,10 +189,10 @@ const ptToCqw = pt => pt / 72 / dims().w * 100; // points -> % of the label widt
 // Lay out all the lines for a W x H label. Auto-fit: every line the same size, as big as fits. Custom: each line at its own size in points.
 // Returns the wrapped lines to draw, and whether everything fits. Long single words shrink (Auto-fit) or are flagged (Custom) instead of being split.
 function computeLayout(ctx, W, H, d) {
-  const pad = PAD * Math.min(W, H), maxW = (W - 2 * pad) * 0.995, maxH = H - 2 * pad, ptPx = W / d.w / 72, auto = !custom();
+  const pad = cfg.marginIn * W / d.w, maxW = (W - 2 * pad) * 0.995, maxH = H - 2 * pad, ptPx = W / d.w / 72, auto = !custom();
   const items = L.map(l => ({ t: l.t, bold: auto ? true : l.bold, align: auto ? "center" : l.align, pt: l.size || autoPt }));
-  const attempt = autoFs => {
-    const vis = []; let ok = true;
+  const attempt = (autoFs, wf) => { // wf: a factor on the available width, only used to test how sensitive the wrapping is
+    const vis = []; let ok = true, limit = maxW * (wf || 1);
     items.forEach(it => {
       const fs = auto ? autoFs : it.pt * ptPx; ctx.font = (it.bold ? "700 " : "400 ") + fs + "px " + FONT;
       const words = it.t.split(/\s+/).filter(Boolean);
@@ -195,9 +200,9 @@ function computeLayout(ctx, W, H, d) {
       let cur = "";
       words.forEach(w => {
         const t = cur ? cur + " " + w : w;
-        if (ctx.measureText(t).width <= maxW) { cur = t; return; }
+        if (ctx.measureText(t).width <= limit) { cur = t; return; }
         if (cur) vis.push({ text: cur, fs, bold: it.bold, align: it.align });
-        cur = w; if (ctx.measureText(w).width > maxW) ok = false;
+        cur = w; if (ctx.measureText(w).width > limit) ok = false;
       });
       if (cur) vis.push({ text: cur, fs, bold: it.bold, align: it.align });
     });
@@ -207,7 +212,15 @@ function computeLayout(ctx, W, H, d) {
   if (!auto) return attempt(0);
   let lo = 4, hi = Math.max(maxH, 8), best = attempt(lo);
   for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2, r = attempt(mid); if (r.ok) { lo = mid; best = r; } else hi = mid; }
-  return best;
+  // Auto-fit picks the biggest size that fits, which can leave a line within a hair of the wrap point. The browser's text box and the canvas can differ
+  // by a fraction of a percent, so back off slightly until the line breaks do not change for +/-1% of width (then preview and print always wrap alike).
+  let fs = lo;
+  for (let i = 0; i < 60; i++) {
+    const a = attempt(fs, 0.99), b = attempt(fs, 1.01);
+    if (a.vis.length === b.vis.length && a.vis.every((v, j) => v.text === b.vis[j].text)) break;
+    fs *= 0.995;
+  }
+  return fs === lo ? best : attempt(fs);
 }
 const measure = document.createElement("canvas").getContext("2d");
 
@@ -421,9 +434,10 @@ function openSettings() {
     <div id="sPrnNote" style="color:var(--mut);font-size:14px;margin-top:4px"></div>
     <div style="color:var(--mut);font-size:14px;margin-top:6px">Zebra Browser Print has to be installed on the device you print from. <a href="#" id="bpDl" role="button" style="color:var(--blue);font-weight:600;white-space:nowrap">Download</a></div>
     <label class="f">Printer resolution</label><select id="sDpi"><option value="auto">Automatic (read from the printer)</option><option value="203">203 dpi</option><option value="300">300 dpi</option></select>
-    <label class="f">Left offset for the 3-inch-wide label (mm; 0 = none). Raise it if the print sits too far left.</label><input id="sShift" type="number" min="0" max="30" step="0.5">
+    <label class="f">Margin around the text (inches; 0.08 is the default)</label><input id="sMargin" type="number" min="0" max="0.5" step="0.01" inputmode="decimal">
+    <label class="f">Left offset for label (mm; 0 = none). Raise it if the print sits too far left.</label><input id="sShift" type="number" min="0" max="30" step="0.5">
     <div class="btns"><button id="sSave" style="background:var(--blue);border-color:var(--blue);color:#fff">Save</button><button id="sCancel">Cancel</button></div>`);
-  $("sMode").value = cfg.mode; $("sDpi").value = String(cfg.dpi); $("sShift").value = +cfg.shiftMm || 0;
+  $("sMode").value = cfg.mode; $("sDpi").value = String(cfg.dpi); $("sShift").value = +cfg.shiftMm || 0; $("sMargin").value = cfg.marginIn.toFixed(2);
   const fill = async () => { // list the printers Browser Print knows about
     const sel = $("sPrn");
     try {
@@ -438,10 +452,10 @@ function openSettings() {
   $("sCancel").onclick = hideSheet;
   $("bpDl").onclick = e => { e.preventDefault(); openBpDownload(); };
   $("sSave").onclick = () => {
-    cfg.mode = $("sMode").value; cfg.dpi = $("sDpi").value === "auto" ? "auto" : +$("sDpi").value; cfg.shiftMm = Math.max(0, Math.min(30, parseFloat($("sShift").value) || 0));
+    cfg.mode = $("sMode").value; cfg.dpi = $("sDpi").value === "auto" ? "auto" : +$("sDpi").value; cfg.shiftMm = Math.max(0, Math.min(30, parseFloat($("sShift").value) || 0)); cfg.marginIn = cleanMargin($("sMargin").value);
     const sel = $("sPrn"); if (!sel.options[0] || sel.options[0].textContent !== "Loading printers...") cfg.printerUid = sel.value;
     try { localStorage.setItem("labelprinter.settings", JSON.stringify(cfg)); } catch (e) {}
-    hideSheet(); toast("Settings saved."); pr.state = "wait"; renderChip(); refreshPrinter();
+    hideSheet(); toast("Settings saved."); layout(); pr.state = "wait"; renderChip(); refreshPrinter();
   };
 }
 const esc = x => String(x == null ? "" : x).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -450,13 +464,14 @@ function toast(msg, bad) { const t = $("toast"); t.textContent = msg; t.classNam
 function layout() {
   const d = dims(), m = MEDIA[st.size];
   lab.style.setProperty("--w", d.w + "in"); lab.style.setProperty("--h", d.h + "in"); lab.style.setProperty("--ar", d.w / d.h);
+  lab.style.setProperty("--pad", (cfg.marginIn / d.w * 100).toFixed(4) + "cqw"); // the text margin, as a % of the label width
   $("pageStyle").textContent = "@page{size:" + d.w + "in " + d.h + "in;margin:0}";
   $("size").value = st.size;
   $("land").classList.toggle("on", st.land); $("port").classList.toggle("on", !st.land);
   $("mAuto").classList.toggle("on", !custom()); $("mCustom").classList.toggle("on", custom());
   $("fbar").classList.toggle("hidden", !custom());
-  $("hint").textContent = custom() ? "Custom: tap a line, then set its size, bold and alignment above."
-    : "Auto-fit makes the text as big as fits the label.";
+  $("hint").textContent = custom() ? "Custom: tap a line, then set its size, bold and alignment above. Ctrl+A or Shift+Up/Down selects several lines to format together."
+    : "Auto-fit makes the text as big as fits the label. Ctrl+A or Shift+Up/Down selects several lines to copy, cut or delete together.";
   try { localStorage.setItem("labelprinter", JSON.stringify(st)); } catch (e) {}
   applyStyles(); fit(); syncBar(); renderChip(); sizeStage();
 }
@@ -468,9 +483,29 @@ function capText() {
 }
 
 // ---- the editor: one editable box per line ----
+// ---- selecting several lines (Ctrl+A, Shift+Up / Shift+Down). The lines are separate boxes, so the page keeps its own line selection. ----
+let selA = null, selH = null; // the lines from selA to selH are selected (null = none)
+const selRange = () => selA == null ? null : [Math.min(selA, selH), Math.max(selA, selH)];
+function markSel() { const r = selRange(); [...box.children].forEach((el, i) => el.classList.toggle("sel", !!r && i >= r[0] && i <= r[1])); }
+function setSel(a, h) { selA = a; selH = h; markSel(); syncBar(); }
+function clearSel() { if (selA != null) { selA = selH = null; markSel(); syncBar(); } }
+const selText = () => { const r = selRange(); return r ? L.slice(r[0], r[1] + 1).map(l => l.t).join("\n") : ""; };
+const targets = () => { const r = selRange(); return r ? L.slice(r[0], r[1] + 1) : [L[Math.max(0, Math.min(cur, L.length - 1))]]; }; // the lines the formatting bar acts on
+function extendSel(dir) { // Shift+Down / Shift+Up: the current line plus the next one, then one more each press; back to the start line = no selection
+  if (selA == null) { selA = cur; selH = cur; }
+  const h = Math.max(0, Math.min(L.length - 1, selH + dir)); if (h === selH) return;
+  selH = h; if (selH === selA) { const back = selA; selA = selH = null; markSel(); focusLine(back); return; } // back to the starting line: no selection, cursor returns there
+  markSel(); focusLine(h, h < selA ? 0 : L[h].t.length);
+}
+function replaceSel(text) { // typing, pasting or deleting while lines are selected replaces them
+  const r = selRange(); if (!r) return; const look = L[r[0]], n = r[1] - r[0] + 1;
+  if (text === "" && n < L.length) { L.splice(r[0], n); renderLines(Math.min(r[0], L.length - 1), 0); return; } // some lines deleted: they go away
+  const added = (text === "" ? [""] : text.split("\n")).map(t => newLine({ t, size: look.size, bold: look.bold, align: look.align }));
+  L.splice(r[0], n, ...added); renderLines(r[0] + added.length - 1, added[added.length - 1].t.length);
+}
 const CE = (() => { const t = document.createElement("div"); t.contentEditable = "plaintext-only"; return t.contentEditable === "plaintext-only" ? "plaintext-only" : "true"; })();
 function renderLines(focusIdx, off) { // rebuild the line boxes from the text (after lines are split, joined, pasted or cleared)
-  box.innerHTML = "";
+  box.innerHTML = ""; selA = selH = null;
   L.forEach((l, i) => {
     const el = document.createElement("div"); el.className = "ln"; el.contentEditable = CE; el.dataset.i = i; el.spellcheck = false;
     el.setAttribute("autocapitalize", "sentences"); if (i === 0) el.dataset.ph = "Tap here and type"; el.textContent = l.t; box.appendChild(el);
@@ -501,7 +536,16 @@ function joinWithPrevious(i) { // Backspace at the start of a line (or Delete at
 box.addEventListener("focusin", e => { const i = lineIdx(e.target); if (i >= 0) { cur = i; syncBar(); } });
 box.addEventListener("input", e => { const i = lineIdx(e.target); if (i < 0) return; L[i].t = e.target.textContent.replace(/[\r\n]+/g, " "); fit(); });
 box.addEventListener("keydown", e => {
-  const i = lineIdx(e.target); if (i < 0) return; const el = e.target.closest(".ln");
+  const i = lineIdx(e.target); if (i < 0) return; const el = e.target.closest(".ln"), mod = e.ctrlKey || e.metaKey;
+  if (mod && !e.altKey && (e.key === "a" || e.key === "A")) { e.preventDefault(); setSel(0, L.length - 1); return; }
+  if (e.shiftKey && !mod && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); extendSel(e.key === "ArrowDown" ? 1 : -1); return; }
+  if (selRange()) { // lines are selected: typing replaces them, Delete removes them, Copy / Cut / Paste work on all of them
+    if (e.key === "Escape") { clearSel(); return; }
+    if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); replaceSel(""); return; }
+    if (e.key === "Enter") { e.preventDefault(); replaceSel(""); splitLine(cur); return; }
+    if (e.key.length === 1 && !mod) { e.preventDefault(); replaceSel(e.key); return; }
+    if (!mod && !["Shift", "Control", "Alt", "Meta", "CapsLock"].includes(e.key)) clearSel(); // arrows, Home, End...: drop the selection, then do their normal job
+  }
   if (e.key === "Enter") { e.preventDefault(); splitLine(i); }
   else if (e.key === "Backspace" && selCollapsed() && caretOffset(el) === 0 && i > 0) { e.preventDefault(); joinWithPrevious(i); }
   else if (e.key === "Delete" && selCollapsed() && caretOffset(el) >= L[i].t.length && i < L.length - 1) { e.preventDefault(); joinWithPrevious(i + 1); }
@@ -510,12 +554,22 @@ box.addEventListener("keydown", e => {
 });
 box.addEventListener("beforeinput", e => { // on-screen keyboards often report Enter / Backspace here instead of as key presses
   const i = lineIdx(e.target); if (i < 0) return; const el = e.target.closest(".ln");
+  if (selRange()) {
+    if (e.inputType.startsWith("delete")) { e.preventDefault(); replaceSel(""); return; }
+    if (e.inputType === "insertParagraph" || e.inputType === "insertLineBreak") { e.preventDefault(); replaceSel(""); splitLine(cur); return; }
+    if ((e.inputType === "insertText" || e.inputType === "insertReplacementText") && e.data) { e.preventDefault(); replaceSel(e.data); return; }
+  }
   if (e.inputType === "insertParagraph" || e.inputType === "insertLineBreak") { e.preventDefault(); splitLine(i); }
   else if (e.inputType === "deleteContentBackward" && selCollapsed() && caretOffset(el) === 0 && i > 0) { e.preventDefault(); joinWithPrevious(i); }
 });
+box.addEventListener("copy", e => { if (!selRange()) return; e.preventDefault(); e.clipboardData.setData("text/plain", selText()); });
+box.addEventListener("cut", e => { if (!selRange()) return; e.preventDefault(); e.clipboardData.setData("text/plain", selText()); replaceSel(""); });
+box.addEventListener("mousedown", clearSel); box.addEventListener("touchstart", clearSel, { passive: true });
 box.addEventListener("paste", e => { // paste as plain text; several lines become several label lines
   e.preventDefault(); const i = lineIdx(e.target); if (i < 0) return;
-  const parts = (e.clipboardData || window.clipboardData).getData("text").replace(/\r/g, "").split("\n");
+  const pasted = (e.clipboardData || window.clipboardData).getData("text").replace(/\r/g, "");
+  if (selRange()) { replaceSel(pasted); return; }
+  const parts = pasted.split("\n");
   deleteSelection(i);
   const off = caretOffset(box.children[i]), t = L[i].t, tail = t.slice(off), look = { size: L[i].size, bold: L[i].bold, align: L[i].align };
   if (parts.length === 1) { L[i].t = t.slice(0, off) + parts[0] + tail; renderLines(i, off + parts[0].length); return; }
@@ -529,22 +583,25 @@ $("wrap").addEventListener("click", e => { if (!e.target.closest(".ln")) focusLi
 function ensureSizes() { L.forEach(l => { if (!l.size) l.size = Math.max(4, Math.floor(autoPt)); }); } // Custom starts from the size Auto-fit had chosen
 function setMode(m) { st.mode = m; if (custom()) ensureSizes(); layout(); }
 function syncBar() {
-  cur = Math.max(0, Math.min(cur, L.length - 1)); const l = L[cur] || L[0];
-  if (document.activeElement !== $("fSize")) $("fSize").value = l.size || Math.round(autoPt);
-  $("fBold").classList.toggle("on", !!l.bold);
-  ["L", "C", "R"].forEach(k => $("a" + k).classList.toggle("on", l.align === { L: "left", C: "center", R: "right" }[k]));
+  cur = Math.max(0, Math.min(cur, L.length - 1)); const ts = targets();
+  const sizes = new Set(ts.map(l => l.size || Math.round(autoPt))), aligns = new Set(ts.map(l => l.align));
+  if (document.activeElement !== $("fSize")) $("fSize").value = sizes.size === 1 ? [...sizes][0] : ""; // several lines with different sizes: blank
+  $("fSize").placeholder = sizes.size === 1 ? "" : "\u2014";
+  $("fBold").classList.toggle("on", ts.every(l => l.bold));
+  [["L", "left"], ["C", "center"], ["R", "right"]].forEach(([k, a]) => $("a" + k).classList.toggle("on", aligns.size === 1 && aligns.has(a)));
+  $("fLbl").textContent = ts.length === 1 ? "Line" : ts.length + " lines";
 }
 function formatChanged() { applyStyles(); fit(); syncBar(); sizeStage(); }
-function stepSize(dir) { ensureSizes(); const l = L[cur], s = l.size, step = s < 24 ? 1 : s < 48 ? 2 : s < 96 ? 4 : 8; l.size = Math.max(4, Math.min(400, s + dir * step)); formatChanged(); }
+function stepSize(dir) { ensureSizes(); targets().forEach(l => { const z = l.size, step = z < 24 ? 1 : z < 48 ? 2 : z < 96 ? 4 : 8; l.size = Math.max(4, Math.min(400, z + dir * step)); }); formatChanged(); } // each line moves from its own size
 $("fbar").addEventListener("pointerdown", e => { if (!e.target.closest("input")) e.preventDefault(); }); // keep the cursor in the text while tapping the buttons
 $("mAuto").addEventListener("click", () => setMode("auto"));
 $("mCustom").addEventListener("click", () => setMode("custom"));
 $("fMinus").addEventListener("click", () => stepSize(-1));
 $("fPlus").addEventListener("click", () => stepSize(1));
-$("fSize").addEventListener("input", e => { const v = parseFloat(e.target.value); if (v >= 4 && v <= 400) { L[cur].size = v; formatChanged(); } });
-$("fSize").addEventListener("blur", syncBar); // if the box was left empty or out of range, show the line's real size again (valid numbers were applied as typed)
-$("fBold").addEventListener("click", () => { L[cur].bold = !L[cur].bold; formatChanged(); });
-[["aL", "left"], ["aC", "center"], ["aR", "right"]].forEach(([id, a]) => $(id).addEventListener("click", () => { L[cur].align = a; formatChanged(); }));
+$("fSize").addEventListener("input", e => { const v = parseFloat(e.target.value); if (v >= 4 && v <= 400) { targets().forEach(l => l.size = v); formatChanged(); } }); // a typed size goes to every selected line
+$("fSize").addEventListener("blur", syncBar); // if the box was left empty or out of range, show the real size again (valid numbers were applied as typed)
+$("fBold").addEventListener("click", () => { const ts = targets(), all = ts.every(l => l.bold); ts.forEach(l => l.bold = !all); formatChanged(); });
+[["aL", "left"], ["aC", "center"], ["aR", "right"]].forEach(([id, a]) => $(id).addEventListener("click", () => { targets().forEach(l => l.align = a); formatChanged(); }));
 $("size").addEventListener("change", e => { st.size = e.target.value; layout(); });
 $("land").addEventListener("click", () => { st.land = true; layout(); });
 $("port").addEventListener("click", () => { st.land = false; layout(); });
