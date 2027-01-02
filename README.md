@@ -13,7 +13,8 @@ Type on the label and the text grows or shrinks to fill it. Pick a label size, l
 
 ## Printing (Zebra Browser Print)
 Print draws the label as a picture at the printer's resolution, converts it to ZPL and sends it through **Zebra Browser Print**
-(installed on the same computer / tablet) to the printer you choose.
+(installed on the same computer / tablet) to the printer you choose. If a computer does not have it yet, Settings has a direct
+[download link for Windows](https://www.zebra.com/content/dam/support-dam/en/application/unrestricted/0001/zebra-browser-print-windows-v132489.zip) from Zebra.
 
 **Printer status chip (next to the title).** It shows the printer's name, whether it is ready, and the length of the label stock it
 is set up for, for example `ZD621 wifi • Ready • 2.0" tall stock`. It turns amber for *Out of paper*, *Head open* or *Paused*, and red when

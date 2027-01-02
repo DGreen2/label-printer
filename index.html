@@ -331,6 +331,8 @@ function openSettings() {
       <option value="preview">Preview only (nothing is sent)</option></select>
     <label class="f">Printer (Zebra Browser Print)</label><select id="sPrn"><option value="">Loading printers...</option></select>
     <div id="sPrnNote" style="color:var(--mut);font-size:14px;margin-top:4px"></div>
+    <div style="color:var(--mut);font-size:14px;margin-top:6px">Zebra Browser Print has to be installed on the device you print from.
+      <a href="https://www.zebra.com/content/dam/support-dam/en/application/unrestricted/0001/zebra-browser-print-windows-v132489.zip" target="_blank" rel="noopener" style="color:var(--blue);font-weight:600;white-space:nowrap">Download for Windows (zip, 34 MB)</a></div>
     <label class="f">Printer resolution</label><select id="sDpi"><option value="auto">Automatic (read from the printer)</option><option value="203">203 dpi</option><option value="300">300 dpi</option></select>
     <label class="f">Left offset for the 3-inch-wide label (mm; 0 = none). Raise it if the print sits too far left.</label><input id="sShift" type="number" min="0" max="30" step="0.5">
     <div class="btns"><button id="sSave" style="background:var(--blue);border-color:var(--blue);color:#fff">Save</button><button id="sCancel">Cancel</button></div>`);
