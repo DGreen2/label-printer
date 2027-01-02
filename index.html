@@ -455,8 +455,8 @@ function layout() {
   $("land").classList.toggle("on", st.land); $("port").classList.toggle("on", !st.land);
   $("mAuto").classList.toggle("on", !custom()); $("mCustom").classList.toggle("on", custom());
   $("fbar").classList.toggle("hidden", !custom());
-  $("hint").textContent = custom() ? "Custom: tap a line, then set its size, bold and alignment above. Print sends it to the default printer in Zebra Browser Print (see Settings)."
-    : "Auto-fit makes the text as big as fits the label. Print sends it to the default printer in Zebra Browser Print (see Settings).";
+  $("hint").textContent = custom() ? "Custom: tap a line, then set its size, bold and alignment above."
+    : "Auto-fit makes the text as big as fits the label.";
   try { localStorage.setItem("labelprinter", JSON.stringify(st)); } catch (e) {}
   applyStyles(); fit(); syncBar(); renderChip(); sizeStage();
 }
